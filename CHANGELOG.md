@@ -11,3 +11,8 @@
 
 ## 0.1.0 (development)
 - Initial diagnostics panel and scanner.
+
+## 0.4.0 (unreleased)
+- Previewable bulk asset ID replacement with undo.
+- Opt-in persistent local script-source backup and recovery.
+- Runtime validation pending.
