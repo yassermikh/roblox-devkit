@@ -1,4 +1,4 @@
--- Roblox DevKit v0.8.0
+-- Roblox DevKit v0.9.0
 -- Studio-only, project diagnostics and session snapshots.
 assert(plugin, "DevKit must run as a Studio plugin")
 local RunService = game:GetService("RunService")
@@ -66,6 +66,7 @@ local function applyFilter()
  end
 end
 filter:GetPropertyChangedSignal("Text"):Connect(applyFilter)
+local lastReport = "No scan yet."
 local busy = false
 local function run()
  if busy then return end
@@ -145,6 +146,8 @@ local function run()
  for category, n in categories do table.insert(breakdown,category..": "..n) end
  table.sort(breakdown)
  summary.Text ..= "\nScan seconds: "..string.format("%.2f",os.clock()-started).."\n"..table.concat(breakdown," | ")
+ lastReport = summary.Text .. (ok and "" or ("\nIncomplete: "..tostring(err)))
+ for _,finding in findings do lastReport ..= "\n"..finding[2].." | "..finding[1]:GetFullName() end
  summary.LayoutOrder = -2
  summary.AutomaticSize = Enum.AutomaticSize.Y
  summary.Size = UDim2.new(1,-8,0,140)
@@ -637,3 +640,42 @@ dependencyToggle.Click:Connect(function()
  end
  depText.Text = table.concat(lines,"\n")
 end)
+
+local reportWidget = plugin:CreateDockWidgetPluginGuiAsync("DevKitReport",DockWidgetPluginGuiInfo.new(Enum.InitialDockState.Right,false,false,480,500,300,250))
+reportWidget.Title = "DevKit / Copyable audit report"
+local report = Instance.new("TextBox")
+report.Size = UDim2.new(1,-16,1,-16)
+report.Position = UDim2.fromOffset(8,8)
+report.MultiLine = true
+report.TextEditable = false
+report.TextWrapped = true
+report.TextYAlignment = Enum.TextYAlignment.Top
+report.TextXAlignment = Enum.TextXAlignment.Left
+report.ClearTextOnFocus = false
+report.Parent = reportWidget
+local reportToggle = toolbar:CreateButton("Report","View and copy last audit report","")
+reportToggle.Click:Connect(function() report.Text = lastReport; reportWidget.Enabled = not reportWidget.Enabled end)
+local home = toolbar:CreateButton("Home","Open DevKit navigation","")
+local homeWidget = plugin:CreateDockWidgetPluginGuiAsync("DevKitHome",DockWidgetPluginGuiInfo.new(Enum.InitialDockState.Right,false,false,320,420,240,280))
+homeWidget.Title = "Roblox DevKit"
+local nav = Instance.new("Frame")
+nav.Size = UDim2.fromScale(1,1)
+nav.BackgroundColor3 = Color3.fromRGB(24,26,32)
+nav.Parent = homeWidget
+local navLayout = Instance.new("UIListLayout")
+navLayout.Padding = UDim.new(0,5)
+navLayout.Parent = nav
+for _,entry in {{"Diagnostics",widget},{"Assets",assetWidget},{"Asset editor",editWidget},{"Snapshots",backupWidget},{"Search and metrics",toolsWidget},{"Organize",organizeWidget},{"Dependencies",depWidget},{"Audit report",reportWidget}} do
+ local b = Instance.new("TextButton")
+ b.Size = UDim2.new(1,0,0,38)
+ b.BackgroundColor3 = Color3.fromRGB(42,45,55)
+ b.TextColor3 = Color3.new(1,1,1)
+ b.Font = Enum.Font.Gotham
+ b.Text = entry[1]
+ b.Parent = nav
+ b.Activated:Connect(function()
+  if entry[2] == reportWidget then report.Text = lastReport end
+  entry[2].Enabled = true
+ end)
+end
+home.Click:Connect(function() homeWidget.Enabled = not homeWidget.Enabled end)
