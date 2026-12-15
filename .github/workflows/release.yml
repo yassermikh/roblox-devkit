@@ -1,4 +1,4 @@
-name: Publish v1.2 preview
+name: Publish v1.2.1 preview
 on:
   push:
     paths:
@@ -15,9 +15,9 @@ jobs:
       - uses: ok-nick/setup-aftman@v0.4.2
       - run: python3 scripts/check.py
       - run: rojo build -o RobloxDevKit.rbxm
-      - run: zip -j DevKit-Windows.zip RobloxDevKit.rbxm "installer/Install DevKit.cmd" LICENSE
+      - run: zip -j DevKit-Windows.zip RobloxDevKit.rbxm "installer/Install DevKit.cmd" "installer/Open DevKit Installer.cmd" installer/DevKitInstaller.ps1 LICENSE
       - name: Publish prerelease
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create v1.2.0-rc.1 DevKit-Windows.zip RobloxDevKit.rbxm --target "$GITHUB_SHA" --prerelease --title "Roblox DevKit v1.2 Preview" --notes "Download DevKit-Windows.zip, extract it, close Studio, and double-click Install DevKit.cmd. Windows and Studio runtime testing pending."
+          gh release create v1.2.1-rc.1 DevKit-Windows.zip RobloxDevKit.rbxm --target "$GITHUB_SHA" --prerelease --title "Roblox DevKit v1.2.1 Preview" --notes "Download DevKit-Windows.zip, extract it, close Studio, and double-click Open DevKit Installer.cmd; select the correct Plugins folder. Windows and Studio runtime testing pending."
