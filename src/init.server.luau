@@ -1,4 +1,4 @@
--- Roblox DevKit v0.3.0
+-- Roblox DevKit v0.4.0
 -- Studio-only, project diagnostics and session snapshots.
 local Selection = game:GetService("Selection")
 local toolbar = plugin:CreateToolbar("DevKit")
@@ -216,6 +216,97 @@ refresh.Activated:Connect(function()
 end)
 local assetToggle = toolbar:CreateButton("Assets","Browse asset references","")
 assetToggle.Click:Connect(function() assetWidget.Enabled = not assetWidget.Enabled end)
+-- Explicit bulk replacement of supported asset references in selected trees.
+local editWidget = plugin:CreateDockWidgetPluginGui("DevKitAssetEditor", DockWidgetPluginGuiInfo.new(Enum.InitialDockState.Right,false,false,380,270,300,250))
+editWidget.Title = "DevKit / Asset editor"
+local editRoot = Instance.new("Frame")
+editRoot.Size = UDim2.fromScale(1,1)
+editRoot.BackgroundColor3 = Color3.fromRGB(24,26,32)
+editRoot.Parent = editWidget
+local function field(hint,y)
+ local t = Instance.new("TextBox")
+ t.Size = UDim2.new(1,-16,0,36)
+ t.Position = UDim2.fromOffset(8,y)
+ t.PlaceholderText = hint
+ t.Text = ""
+ t.ClearTextOnFocus = false
+ t.Parent = editRoot
+ return t
+end
+local oldId = field("Old asset ID (digits)",8)
+local newId = field("New asset ID (digits)",52)
+local editStatus = label(editRoot,"Select objects or folders. Preview before applying.",14)
+editStatus.Position = UDim2.fromOffset(8,144)
+editStatus.Size = UDim2.new(1,-16,0,110)
+local function editButton(name,x,callback)
+ local b = Instance.new("TextButton")
+ b.Size = UDim2.new(0.5,-12,0,36)
+ b.Position = UDim2.new(x,8,0,100)
+ b.Text = name
+ b.Parent = editRoot
+ b.Activated:Connect(callback)
+end
+local function property(obj)
+ if obj:IsA("Sound") then return "SoundId"
+ elseif obj:IsA("Decal") or obj:IsA("Texture") then return "Texture"
+ elseif obj:IsA("Animation") then return "AnimationId"
+ elseif obj:IsA("ImageLabel") or obj:IsA("ImageButton") then return "Image" end
+end
+local function collect()
+ if not oldId.Text:match("^%d+$") or not newId.Text:match("^%d+$") or oldId.Text == newId.Text then return nil end
+ local seen, matches = {},{}
+ local function visit(obj)
+  if seen[obj] then return end
+  seen[obj] = true
+  local prop = property(obj)
+  if prop and obj[prop] == "rbxassetid://"..oldId.Text then table.insert(matches,{obj,prop}) end
+ end
+ for _, obj in Selection:Get() do
+  visit(obj)
+  for _, child in obj:GetDescendants() do visit(child) end
+ end
+ return matches
+end
+local preview
+local function invalidate() preview = nil end
+oldId:GetPropertyChangedSignal("Text"):Connect(invalidate)
+newId:GetPropertyChangedSignal("Text"):Connect(invalidate)
+Selection.SelectionChanged:Connect(invalidate)
+editButton("Preview",0,function()
+ preview = collect()
+ editStatus.Text = preview and ("Matching references: "..#preview..". Click Apply to replace.") or "Enter two different numeric IDs."
+end)
+editButton("Apply",0.5,function()
+ if not preview or #preview == 0 then editStatus.Text = "Preview matching references first."; return end
+ local matches = collect()
+ if not matches or #matches ~= #preview then invalidate(); editStatus.Text = "Matches changed. Preview again."; return end
+ local expected = {}
+ for _, item in preview do expected[item[1]] = item[2] end
+ for _, item in matches do if expected[item[1]] ~= item[2] then invalidate(); editStatus.Text = "Matches changed. Preview again."; return end end
+ local history = game:GetService("ChangeHistoryService")
+ local recording = history:TryBeginRecording("DevKitAssetEdit","Replace asset references")
+ if not recording then editStatus.Text = "Unable to start undo recording."; return end
+ local changed = {}
+ local ok, err = pcall(function()
+  for _, item in matches do
+   local obj, prop = item[1],item[2]
+   assert(obj:IsDescendantOf(game),"Object removed")
+   obj[prop] = "rbxassetid://"..newId.Text
+   table.insert(changed,item)
+  end
+ end)
+ if not ok then
+  for _, item in changed do pcall(function() item[1][item[2]] = "rbxassetid://"..oldId.Text end) end
+  history:FinishRecording(recording,Enum.FinishRecordingOperation.Cancel)
+  editStatus.Text = "Replacement failed: "..tostring(err)
+ else
+  history:FinishRecording(recording,Enum.FinishRecordingOperation.Commit)
+  editStatus.Text = "Replaced "..#changed.." references. Use Studio Undo to revert."
+ end
+ invalidate()
+end)
+local editToggle = toolbar:CreateButton("Asset editor","Replace selected asset references","")
+editToggle.Click:Connect(function() editWidget.Enabled = not editWidget.Enabled end)
 local snapshots = {}
 local backupWidget = plugin:CreateDockWidgetPluginGui("DevKitSnapshots", DockWidgetPluginGuiInfo.new(Enum.InitialDockState.Right,false,false,360,220,280,180))
 backupWidget.Title = "DevKit / Session snapshots"
