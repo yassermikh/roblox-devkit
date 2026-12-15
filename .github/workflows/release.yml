@@ -14,7 +14,11 @@ jobs:
       - uses: actions/checkout@v4
       - uses: ok-nick/setup-aftman@v0.4.2
       - run: python3 scripts/check.py
-      - run: rojo build -o RobloxDevKit.rbxm
+      - run: |
+          cp src/init.server.luau src/init.server.lua
+          rm src/init.server.luau
+          rojo build -o RobloxDevKit.rbxm
+          mv src/init.server.lua src/init.server.luau
       - run: test $(wc -c < RobloxDevKit.rbxm) -gt 1024
       - run: cp src/init.server.luau RobloxDevKit.lua
       - run: zip -j DevKit-Windows.zip RobloxDevKit.rbxm "installer/Install DevKit.cmd" "installer/Open DevKit Installer.cmd" installer/DevKitInstaller.ps1 LICENSE
