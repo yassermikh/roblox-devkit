@@ -307,6 +307,54 @@ editButton("Apply",0.5,function()
 end)
 local editToggle = toolbar:CreateButton("Asset editor","Replace selected asset references","")
 editToggle.Click:Connect(function() editWidget.Enabled = not editWidget.Enabled end)
+-- Persistent source-only backups stored in local plugin settings.
+local sourceBackup = toolbar:CreateButton("Source backup","Save selected script sources locally","")
+local restoreSource = toolbar:CreateButton("View source backup","Recover saved source into new ModuleScripts","")
+local backupKey = "SourceBackupV1_"..tostring(game.PlaceId)
+sourceBackup.Click:Connect(function()
+ if game.PlaceId == 0 then warn("DevKit: publish or save a place with an ID before using source backup."); return end
+ local records, seen, bytes = {},{},0
+ local function capture(obj)
+  if seen[obj] or not obj:IsA("LuaSourceContainer") then return end
+  seen[obj] = true
+  local ok, source = pcall(function() return obj.Source end)
+  if ok and #records < 30 and bytes + #source <= 100000 then
+   bytes += #source
+   table.insert(records,{name=obj.Name,source=source})
+  end
+ end
+ for _,obj in Selection:Get() do
+  capture(obj)
+  for _,child in obj:GetDescendants() do capture(child) end
+ end
+ if #records == 0 then warn("DevKit: no readable selected scripts within backup limits"); return end
+ local ok,err = pcall(function()
+  plugin:SetSetting(backupKey,game:GetService("HttpService"):JSONEncode(records))
+ end)
+ if ok then print("DevKit: saved "..#records.." script sources locally; replaces previous backup.") else warn(err) end
+end)
+restoreSource.Click:Connect(function()
+ if game.PlaceId == 0 then return end
+ local ok,records = pcall(function() return game:GetService("HttpService"):JSONDecode(plugin:GetSetting(backupKey)) end)
+ if not ok or type(records) ~= "table" then warn("DevKit: no readable source backup"); return end
+ local history = game:GetService("ChangeHistoryService")
+ local recording = history:TryBeginRecording("DevKitSourceRecovery","Recover script sources")
+ if not recording then return end
+ local folder = Instance.new("Folder")
+ folder.Name = "DevKitRecoveredSources"
+ local success,err = pcall(function()
+  for _,record in records do
+   local scriptCopy = Instance.new("ModuleScript")
+   scriptCopy.Name = record.name
+   scriptCopy.Source = record.source
+   scriptCopy.Parent = folder
+  end
+  folder.Parent = game:GetService("ServerStorage")
+ end)
+ if not success then folder:Destroy(); history:FinishRecording(recording,Enum.FinishRecordingOperation.Cancel); warn(err); return end
+ history:FinishRecording(recording,Enum.FinishRecordingOperation.Commit)
+ Selection:Set({folder})
+end)
 local snapshots = {}
 local backupWidget = plugin:CreateDockWidgetPluginGui("DevKitSnapshots", DockWidgetPluginGuiInfo.new(Enum.InitialDockState.Right,false,false,360,220,280,180))
 backupWidget.Title = "DevKit / Session snapshots"
