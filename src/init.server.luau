@@ -1,5 +1,5 @@
--- Roblox DevKit v0.1.0
--- Studio-only, read-only project diagnostics.
+-- Roblox DevKit v0.2.0
+-- Studio-only, project diagnostics and session snapshots.
 local Selection = game:GetService("Selection")
 local toolbar = plugin:CreateToolbar("DevKit")
 local toggle = toolbar:CreateButton("DevKit", "Open project diagnostics", "")
@@ -96,6 +96,11 @@ local function run()
      scripts += 1
      local readable, source = pcall(function() return obj.Source end)
      if not readable then unreadable += 1 end
+     if readable then
+      if source:find("loadstring%s*%(") then warnObject(obj,"Script: dynamic code execution; review trust boundary") end
+      if source:find("getfenv%s*%(") or source:find("setfenv%s*%(") then warnObject(obj,"Script: legacy environment API; review compatibility") end
+      if source:find("wait%s*%(") and not source:find("task%.wait%s*%(") then warnObject(obj,"Script: possible legacy wait call; inspect source") end
+     end
      if readable and source:find("while%s+true%s+do") then
       warnObject(obj,"Unbounded loop pattern; review yielding and exit conditions")
      end
@@ -104,7 +109,7 @@ local function run()
      emptyFolders += 1
      warnObject(obj,"Cleanup: empty folder; verify before removal")
     end
-    if obj:IsA("Light") and obj.Enabled and obj.Shadows and obj.Range > 40 then
+    if (obj:IsA("PointLight") or obj:IsA("SpotLight") or obj:IsA("SurfaceLight")) and obj.Enabled and obj.Shadows and obj.Range > 40 then
      warnObject(obj,"Performance: long-range shadow light; profile actual cost")
     end
     local assetId
@@ -149,6 +154,83 @@ local function run()
  scan.Text = "Scan project"
  busy = false
 end
+-- Session-only snapshots: clone selected objects without overwriting originals.
+local snapshots = {}
+local backupWidget = plugin:CreateDockWidgetPluginGui("DevKitSnapshots", DockWidgetPluginGuiInfo.new(Enum.InitialDockState.Right,false,false,360,220,280,180))
+backupWidget.Title = "DevKit / Session snapshots"
+local backupRoot = Instance.new("Frame")
+backupRoot.Size = UDim2.fromScale(1,1)
+backupRoot.BackgroundColor3 = Color3.fromRGB(24,26,32)
+backupRoot.Parent = backupWidget
+local status = label(backupRoot,"Session only. Closing Studio loses snapshots.",14)
+status.Size = UDim2.new(1,-16,0,80)
+status.Position = UDim2.fromOffset(8,0)
+local function action(text,y,callback)
+ local b = Instance.new("TextButton")
+ b.Size = UDim2.new(1,-16,0,34)
+ b.Position = UDim2.fromOffset(8,y)
+ b.Text = text
+ b.BackgroundColor3 = Color3.fromRGB(65,65,130)
+ b.TextColor3 = Color3.new(1,1,1)
+ b.Parent = backupRoot
+ b.Activated:Connect(callback)
+end
+action("Capture selected Workspace objects",82,function()
+ local nextSnapshots = {}
+ local skipped = 0
+ local selected = Selection:Get()
+ for _, obj in selected do
+  if #nextSnapshots >= 20 then skipped += 1; continue end
+  if not obj:IsDescendantOf(workspace) then skipped += 1; continue end
+  local nested = false
+  for _, other in selected do
+   if obj ~= other and obj:IsDescendantOf(other) then nested = true; break end
+  end
+  if nested then continue end
+  local safe = obj.Archivable
+  for _, child in obj:GetDescendants() do
+   if not child.Archivable or child:IsA("LuaSourceContainer") then safe = false; break end
+  end
+  if obj:IsA("LuaSourceContainer") then safe = false end
+  if not safe then skipped += 1; continue end
+  local ok, copy = pcall(function() return obj:Clone() end)
+  if ok and copy then table.insert(nextSnapshots,copy) else skipped += 1 end
+ end
+ if #nextSnapshots > 0 then
+  for _, old in snapshots do old:Destroy() end
+  snapshots = nextSnapshots
+ end
+ status.Text = string.format("Captured %d; skipped %d. Stored: %d. Scripts excluded.",#nextSnapshots,skipped,#snapshots)
+end)
+action("Restore copies into Workspace",122,function()
+ if #snapshots == 0 then status.Text = "No snapshots available."; return end
+ local history = game:GetService("ChangeHistoryService")
+ local recording = history:TryBeginRecording("DevKitRestore","Restore DevKit snapshot copies")
+ if not recording then status.Text = "Cannot start undo recording."; return end
+ local restored = {}
+ local ok, err = pcall(function()
+  for _, saved in snapshots do
+   local copy = saved:Clone()
+   copy.Name = saved.Name .. "_Restored"
+   copy.Parent = workspace
+   table.insert(restored,copy)
+  end
+ end)
+ if not ok then
+  for _, copy in restored do copy:Destroy() end
+  history:FinishRecording(recording,Enum.FinishRecordingOperation.Cancel)
+  status.Text = "Restore failed: "..tostring(err)
+  return
+ end
+ history:FinishRecording(recording,Enum.FinishRecordingOperation.Commit)
+ Selection:Set(restored)
+ status.Text = "Restored "..#restored.." copies. Originals unchanged."
+end)
+local backupToggle = toolbar:CreateButton("Snapshots","Open session snapshots","")
+backupToggle.Click:Connect(function() backupWidget.Enabled = not backupWidget.Enabled end)
+plugin.Unloading:Connect(function()
+ for _, saved in snapshots do saved:Destroy() end
+end)
 scan.Activated:Connect(run)
 toggle.Click:Connect(function() widget.Enabled = not widget.Enabled end)
 widget:GetPropertyChangedSignal("Enabled"):Connect(function() toggle:SetActive(widget.Enabled) end)
