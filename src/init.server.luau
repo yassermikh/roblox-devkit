@@ -1,4 +1,4 @@
--- Roblox DevKit v0.5.0
+-- Roblox DevKit v0.6.0
 -- Studio-only, project diagnostics and session snapshots.
 assert(plugin, "DevKit must run as a Studio plugin")
 local RunService = game:GetService("RunService")
@@ -465,3 +465,84 @@ end)
 scan.Activated:Connect(run)
 toggle.Click:Connect(function() widget.Enabled = not widget.Enabled end)
 widget:GetPropertyChangedSignal("Enabled"):Connect(function() toggle:SetActive(widget.Enabled) end)
+
+-- Productivity panel: read-only global search and live local statistics.
+local toolsWidget = plugin:CreateDockWidgetPluginGuiAsync("DevKitTools",DockWidgetPluginGuiInfo.new(Enum.InitialDockState.Right,false,false,420,500,300,300))
+toolsWidget.Title = "DevKit / Search and metrics"
+local toolsRoot = Instance.new("Frame")
+toolsRoot.Size = UDim2.fromScale(1,1)
+toolsRoot.BackgroundColor3 = Color3.fromRGB(24,26,32)
+toolsRoot.Parent = toolsWidget
+local metrics = label(toolsRoot,"Local Studio metrics",14)
+metrics.Size = UDim2.new(1,-16,0,55)
+metrics.Position = UDim2.fromOffset(8,0)
+local query = Instance.new("TextBox")
+query.Size = UDim2.new(1,-16,0,34)
+query.Position = UDim2.fromOffset(8,60)
+query.PlaceholderText = "Search names, script source or tags"
+query.Text = ""
+query.ClearTextOnFocus = false
+query.Parent = toolsRoot
+local searchButton = Instance.new("TextButton")
+searchButton.Size = UDim2.new(1,-16,0,34)
+searchButton.Position = UDim2.fromOffset(8,100)
+searchButton.Text = "Search project"
+searchButton.Parent = toolsRoot
+local list = Instance.new("ScrollingFrame")
+list.Size = UDim2.new(1,-16,1,-150)
+list.Position = UDim2.fromOffset(8,142)
+list.AutomaticCanvasSize = Enum.AutomaticSize.Y
+list.CanvasSize = UDim2.fromOffset(0,0)
+list.BackgroundTransparency = 1
+list.Parent = toolsRoot
+local order = Instance.new("UIListLayout")
+order.Parent = list
+local searching = false
+searchButton.Activated:Connect(function()
+ if searching or #query.Text < 2 then return end
+ searching = true
+ local needle = string.lower(query.Text)
+ for _,child in list:GetChildren() do if child ~= order then child:Destroy() end end
+ local found = 0
+ local ok,err = pcall(function()
+  for i,obj in game:GetDescendants() do
+   local match = string.find(string.lower(obj.Name),needle,1,true)
+   if not match and obj:IsA("LuaSourceContainer") then
+    local readable,source = pcall(function() return obj.Source end)
+    if readable then match = string.find(string.lower(source),needle,1,true) end
+   end
+   if not match then
+    for _,tag in obj:GetTags() do if string.find(string.lower(tag),needle,1,true) then match = true; break end end
+   end
+   if match then
+    found += 1
+    if found <= 200 then
+     local b = Instance.new("TextButton")
+     b.Size = UDim2.new(1,-8,0,40)
+     b.TextWrapped = true
+     b.Text = obj:GetFullName()
+     b.Parent = list
+     b.Activated:Connect(function() if obj:IsDescendantOf(game) then Selection:Set({obj}) end end)
+    end
+   end
+   if i % 500 == 0 then task.wait() end
+  end
+ end)
+ searchButton.Text = ok and ("Search again ("..found.." matches; max 200 shown)") or ("Search incomplete: "..tostring(err))
+ searching = false
+end)
+local metricsElapsed, frames = 0,0
+local connection = RunService.Heartbeat:Connect(function(dt)
+ if not toolsWidget.Enabled then metricsElapsed = 0; frames = 0; return end
+ metricsElapsed += dt
+ frames += 1
+ if metricsElapsed >= 1 then
+  local ok, memory = pcall(function() return game:GetService("Stats"):GetTotalMemoryUsageMb() end)
+  metrics.Text = string.format("Local heartbeat: %.1f Hz | Memory: %s",frames/metricsElapsed,ok and string.format("%.0f MB",memory) or "unavailable")
+  metricsElapsed = 0
+  frames = 0
+ end
+end)
+plugin.Unloading:Connect(function() connection:Disconnect() end)
+local toolsToggle = toolbar:CreateButton("Search and metrics","Search project and view local metrics","")
+toolsToggle.Click:Connect(function() toolsWidget.Enabled = not toolsWidget.Enabled end)
