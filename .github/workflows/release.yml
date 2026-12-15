@@ -1,0 +1,23 @@
+name: Publish v1.2 preview
+on:
+  push:
+    paths:
+      - '.github/workflows/release.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ok-nick/setup-aftman@v0.4.2
+      - run: python3 scripts/check.py
+      - run: rojo build -o RobloxDevKit.rbxm
+      - run: zip -j DevKit-Windows.zip RobloxDevKit.rbxm "installer/Install DevKit.cmd" LICENSE
+      - name: Publish prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create v1.2.0-rc.1 DevKit-Windows.zip RobloxDevKit.rbxm --target "$GITHUB_SHA" --prerelease --title "Roblox DevKit v1.2 Preview" --notes "Download DevKit-Windows.zip, extract it, close Studio, and double-click Install DevKit.cmd. Windows and Studio runtime testing pending."
