@@ -1,4 +1,4 @@
-name: Publish v1.2.2 preview
+name: Publish v1.3.0 unified workspace
 on:
   push:
     paths:
@@ -6,6 +6,9 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+concurrency:
+  group: devkit-release
+  cancel-in-progress: false
 jobs:
   release:
     if: github.ref == 'refs/heads/main'
@@ -13,17 +16,31 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: ok-nick/setup-aftman@v0.4.2
-      - run: python3 scripts/check.py
-      - run: |
-          cp src/init.server.luau src/init.server.lua
-          rm src/init.server.luau
-          rojo build -o RobloxDevKit.rbxm
-          mv src/init.server.lua src/init.server.luau
-      - run: test $(wc -c < RobloxDevKit.rbxm) -gt 1024
-      - run: cp src/init.server.luau RobloxDevKit.lua
-      - run: zip -j DevKit-Windows.zip RobloxDevKit.rbxm "installer/Install DevKit.cmd" "installer/Open DevKit Installer.cmd" installer/DevKitInstaller.ps1 LICENSE
-      - name: Publish prerelease
+      - run: bash scripts/build.sh
+      - run: zip -j DevKit-Windows.zip RobloxDevKit.rbxm "installer/Open DevKit Installer.cmd" installer/DevKitInstaller.ps1 LICENSE
+      - name: Publish replacement release and verify downloads
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create v1.2.2-rc.1 DevKit-Windows.zip RobloxDevKit.rbxm RobloxDevKit.lua --target "$GITHUB_SHA" --prerelease --title "Roblox DevKit v1.2.2 Preview" --notes "Download DevKit-Windows.zip, extract it, close Studio, and double-click Open DevKit Installer.cmd; select the correct Plugins folder. Windows and Studio runtime testing pending."
+          set -euo pipefail
+          tag=v1.3.0
+          if ! gh release view "$tag" >/dev/null 2>&1; then
+            gh release create "$tag" DevKit-Windows.zip RobloxDevKit.rbxm RobloxDevKit.lua --target "$GITHUB_SHA" --latest --title "Roblox DevKit v1.3.0 — Unified Workspace" --notes "This release replaces all previous previews, which are retired due to packaging/install issues and the old multi-button interface. One DevKit button opens a single workspace containing all tools. For Windows or Voidstrap, close Studio, replace the old RobloxDevKit.lua or remove the old RobloxDevKit.rbxm, and copy only the new RobloxDevKit.lua into the local Plugins folder. Alternatively use the ZIP installer; remove any old Lua copy first. Build and embedded-source checks are required. Studio runtime validation is still pending."
+          fi
+          mkdir -p release-verify
+          gh release download "$tag" --dir release-verify --pattern RobloxDevKit.lua --pattern RobloxDevKit.rbxm --pattern DevKit-Windows.zip
+          for file in RobloxDevKit.lua RobloxDevKit.rbxm DevKit-Windows.zip; do
+            cmp "$file" "release-verify/$file"
+          done
+      - name: Retire previous releases only after replacement verified
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release list --limit 100 --json tagName --jq '.[].tagName' > old-releases.txt
+          while IFS= read -r tag; do
+            if [[ -n "$tag" && "$tag" != "v1.3.0" ]]; then
+              gh release delete "$tag" --yes
+            fi
+          done < old-releases.txt
+          gh release list
