@@ -24,3 +24,8 @@ Install Rojo, clone this repository and run `rojo build -o RobloxDevKit.rbxm` in
 Initial implementation, not yet tested in Studio. Asset editing, automatic cleanup and backups are planned; inventory and cleanup hints are implemented.
 
 See [manual testing instructions](docs/testing.md). Contributions and reproducible bug reports are welcome. Never include private game source or credentials.
+
+## Session snapshots (v0.2.0 development)
+Open Snapshots from the toolbar. Capture up to 20 selected Workspace objects, excluding script-containing or non-archivable trees. Capture replaces the previous snapshot only when at least one object is captured. Restore creates copies in Workspace with undo recording; originals are unchanged. Snapshots are memory-only and disappear on plugin unload or Studio exit. External references may still point to original objects. This is not a persistent project backup.
+
+Additional script checks are textual heuristics, not a parser; comments and strings can trigger false positives.
