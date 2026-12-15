@@ -1,10 +1,12 @@
 -- Roblox DevKit v0.4.0
 -- Studio-only, project diagnostics and session snapshots.
+assert(plugin, "DevKit must run as a Studio plugin")
+local RunService = game:GetService("RunService")
 local Selection = game:GetService("Selection")
 local toolbar = plugin:CreateToolbar("DevKit")
 local toggle = toolbar:CreateButton("DevKit", "Open project diagnostics", "")
 local info = DockWidgetPluginGuiInfo.new(Enum.InitialDockState.Right, false, false, 420, 550, 280, 300)
-local widget = plugin:CreateDockWidgetPluginGui("RobloxDevKit", info)
+local widget = plugin:CreateDockWidgetPluginGuiAsync("RobloxDevKit", info)
 widget.Title = "Roblox DevKit"
 local root = Instance.new("Frame")
 root.Size = UDim2.fromScale(1,1)
@@ -41,6 +43,7 @@ results.CanvasSize = UDim2.fromOffset(0,0)
 results.ScrollBarThickness = 6
 results.Parent = root
 local layout = Instance.new("UIListLayout")
+layout.SortOrder = Enum.SortOrder.LayoutOrder
 layout.Padding = UDim.new(0,6)
 layout.Parent = results
 local filter = Instance.new("TextBox")
@@ -131,6 +134,7 @@ local function run()
   if uses > 1 then reusedAssets += 1 end
  end
  local summary = label(results,string.format("Instances: %d | Parts: %d\nScripts: %d | Emitters: %d\nFindings shown: %d / %d\nAsset references: %d unique, %d reused\nEmpty folders: %d | Unreadable scripts: %d",count,parts,scripts,emitters,#findings,totalFindings,uniqueAssets,reusedAssets,emptyFolders,unreadable),14)
+ summary.LayoutOrder = -2
  summary.Size = UDim2.new(1,-8,0,112)
  if not ok then
   local errorLabel = label(results,"Scan incomplete: "..tostring(err),14)
@@ -155,7 +159,7 @@ local function run()
  busy = false
 end
 -- Session-only snapshots: clone selected objects without overwriting originals.
-local assetWidget = plugin:CreateDockWidgetPluginGui("DevKitAssets", DockWidgetPluginGuiInfo.new(Enum.InitialDockState.Right,false,false,420,500,280,250))
+local assetWidget = plugin:CreateDockWidgetPluginGuiAsync("DevKitAssets", DockWidgetPluginGuiInfo.new(Enum.InitialDockState.Right,false,false,420,500,280,250))
 assetWidget.Title = "DevKit / Asset browser"
 local assetRoot = Instance.new("ScrollingFrame")
 assetRoot.Size = UDim2.fromScale(1,1)
@@ -164,11 +168,12 @@ assetRoot.AutomaticCanvasSize = Enum.AutomaticSize.Y
 assetRoot.CanvasSize = UDim2.fromOffset(0,0)
 assetRoot.Parent = assetWidget
 local assetLayout = Instance.new("UIListLayout")
+assetLayout.SortOrder = Enum.SortOrder.LayoutOrder
 assetLayout.Parent = assetRoot
 local refresh = Instance.new("TextButton")
 refresh.Size = UDim2.new(1,-12,0,40)
 refresh.Text = "Refresh asset references"
-refresh.LayoutOrder = -1
+refresh.LayoutOrder = -2
 refresh.Parent = assetRoot
 local assetBusy = false
 refresh.Activated:Connect(function()
@@ -197,6 +202,7 @@ refresh.Activated:Connect(function()
  for id in groups do table.insert(ids,id) end
  table.sort(ids)
  local summary = label(assetRoot,ok and ("Unique references: "..#ids.." | Showing up to 300") or ("Incomplete: "..tostring(err)),14)
+ summary.LayoutOrder = -1
  summary.Size = UDim2.new(1,-12,0,48)
  for i,id in ids do
   if i > 300 then break end
@@ -217,7 +223,7 @@ end)
 local assetToggle = toolbar:CreateButton("Assets","Browse asset references","")
 assetToggle.Click:Connect(function() assetWidget.Enabled = not assetWidget.Enabled end)
 -- Explicit bulk replacement of supported asset references in selected trees.
-local editWidget = plugin:CreateDockWidgetPluginGui("DevKitAssetEditor", DockWidgetPluginGuiInfo.new(Enum.InitialDockState.Right,false,false,380,270,300,250))
+local editWidget = plugin:CreateDockWidgetPluginGuiAsync("DevKitAssetEditor", DockWidgetPluginGuiInfo.new(Enum.InitialDockState.Right,false,false,380,270,300,250))
 editWidget.Title = "DevKit / Asset editor"
 local editRoot = Instance.new("Frame")
 editRoot.Size = UDim2.fromScale(1,1)
@@ -277,6 +283,7 @@ editButton("Preview",0,function()
  editStatus.Text = preview and ("Matching references: "..#preview..". Click Apply to replace.") or "Enter two different numeric IDs."
 end)
 editButton("Apply",0.5,function()
+ if RunService:IsRunning() then editStatus.Text = "Stop playtesting before editing."; return end
  if not preview or #preview == 0 then editStatus.Text = "Preview matching references first."; return end
  local matches = collect()
  if not matches or #matches ~= #preview then invalidate(); editStatus.Text = "Matches changed. Preview again."; return end
@@ -296,7 +303,6 @@ editButton("Apply",0.5,function()
   end
  end)
  if not ok then
-  for _, item in changed do pcall(function() item[1][item[2]] = "rbxassetid://"..oldId.Text end) end
   history:FinishRecording(recording,Enum.FinishRecordingOperation.Cancel)
   editStatus.Text = "Replacement failed: "..tostring(err)
  else
@@ -312,6 +318,7 @@ local sourceBackup = toolbar:CreateButton("Source backup","Save selected script 
 local restoreSource = toolbar:CreateButton("View source backup","Recover saved source into new ModuleScripts","")
 local backupKey = "SourceBackupV1_"..tostring(game.PlaceId)
 sourceBackup.Click:Connect(function()
+ if RunService:IsRunning() then warn("DevKit: stop playtesting first"); return end
  if game.PlaceId == 0 then warn("DevKit: publish or save a place with an ID before using source backup."); return end
  local records, seen, bytes = {},{},0
  local function capture(obj)
@@ -329,13 +336,25 @@ sourceBackup.Click:Connect(function()
  end
  if #records == 0 then warn("DevKit: no readable selected scripts within backup limits"); return end
  local ok,err = pcall(function()
-  plugin:SetSetting(backupKey,game:GetService("HttpService"):JSONEncode(records))
+  local json = game:GetService("HttpService"):JSONEncode(records)
+  local hex = json:gsub(".",function(c) return string.format("%02x",string.byte(c)) end)
+  plugin:SetSetting(backupKey.."_hex",hex)
+  assert(plugin:GetSetting(backupKey.."_hex") == hex,"Backup write could not be verified")
  end)
  if ok then print("DevKit: saved "..#records.." script sources locally; replaces previous backup.") else warn(err) end
 end)
 restoreSource.Click:Connect(function()
+ if RunService:IsRunning() then warn("DevKit: stop playtesting first"); return end
  if game.PlaceId == 0 then return end
- local ok,records = pcall(function() return game:GetService("HttpService"):JSONDecode(plugin:GetSetting(backupKey)) end)
+ local ok,records = pcall(function()
+  local hex = plugin:GetSetting(backupKey.."_hex")
+  local json
+  if type(hex) == "string" then
+   assert(#hex % 2 == 0 and not hex:find("[^0-9a-f]"),"Invalid backup encoding")
+   json = hex:gsub("..",function(pair) return string.char(tonumber(pair,16)) end)
+  else json = plugin:GetSetting(backupKey) end
+  return game:GetService("HttpService"):JSONDecode(json)
+ end)
  if not ok or type(records) ~= "table" then warn("DevKit: no readable source backup"); return end
  local history = game:GetService("ChangeHistoryService")
  local recording = history:TryBeginRecording("DevKitSourceRecovery","Recover script sources")
@@ -356,7 +375,7 @@ restoreSource.Click:Connect(function()
  Selection:Set({folder})
 end)
 local snapshots = {}
-local backupWidget = plugin:CreateDockWidgetPluginGui("DevKitSnapshots", DockWidgetPluginGuiInfo.new(Enum.InitialDockState.Right,false,false,360,220,280,180))
+local backupWidget = plugin:CreateDockWidgetPluginGuiAsync("DevKitSnapshots", DockWidgetPluginGuiInfo.new(Enum.InitialDockState.Right,false,false,360,220,280,180))
 backupWidget.Title = "DevKit / Session snapshots"
 local backupRoot = Instance.new("Frame")
 backupRoot.Size = UDim2.fromScale(1,1)
@@ -403,6 +422,7 @@ action("Capture selected Workspace objects",82,function()
  status.Text = string.format("Captured %d; skipped %d. Stored: %d. Scripts excluded.",#nextSnapshots,skipped,#snapshots)
 end)
 action("Restore copies into Workspace",122,function()
+ if RunService:IsRunning() then status.Text = "Stop playtesting first."; return end
  if #snapshots == 0 then status.Text = "No snapshots available."; return end
  local history = game:GetService("ChangeHistoryService")
  local recording = history:TryBeginRecording("DevKitRestore","Restore DevKit snapshot copies")
@@ -417,8 +437,7 @@ action("Restore copies into Workspace",122,function()
   end
  end)
  if not ok then
-  for _, copy in restored do copy:Destroy() end
-  history:FinishRecording(recording,Enum.FinishRecordingOperation.Cancel)
+history:FinishRecording(recording,Enum.FinishRecordingOperation.Cancel)
   status.Text = "Restore failed: "..tostring(err)
   return
  end
