@@ -1,17 +1,100 @@
--- Roblox DevKit v1.0.0-rc.1
+-- Roblox DevKit v1.3.0
 -- Studio-only, project diagnostics and session snapshots.
 assert(plugin, "DevKit must run as a Studio plugin")
 local RunService = game:GetService("RunService")
 local Selection = game:GetService("Selection")
 local toolbar = plugin:CreateToolbar("DevKit")
-local toggle = toolbar:CreateButton("DevKit", "Open project diagnostics", "")
-local info = DockWidgetPluginGuiInfo.new(Enum.InitialDockState.Right, false, false, 420, 550, 280, 300)
+local toggle = toolbar:CreateButton("DevKit", "Open Roblox DevKit", "rbxassetid://14978048121", "DevKit")
+toggle.ClickableWhenViewportHidden = true
+local info = DockWidgetPluginGuiInfo.new(Enum.InitialDockState.Right, false, true, 850, 620, 580, 440)
 local widget = plugin:CreateDockWidgetPluginGuiAsync("RobloxDevKit", info)
-widget.Title = "Roblox DevKit"
+widget.Title = "Roblox DevKit  |  Workspace"
+local palette = {
+ bg = Color3.fromRGB(17,20,28), sidebar = Color3.fromRGB(23,28,39),
+ panel = Color3.fromRGB(30,36,49), border = Color3.fromRGB(48,57,73),
+ text = Color3.fromRGB(231,238,250), muted = Color3.fromRGB(151,166,187),
+ accent = Color3.fromRGB(74,119,244), hover = Color3.fromRGB(48,61,84)
+}
+local function round(obj, n)
+ local c = Instance.new("UICorner")
+ c.CornerRadius = UDim.new(0,n)
+ c.Parent = obj
+end
+local function frame(parent, name, color)
+ local x = Instance.new("Frame")
+ x.Name = name
+ x.BorderSizePixel = 0
+ x.BackgroundColor3 = color
+ x.Parent = parent
+ return x
+end
+local function styledText(parent, value, size, color, bold)
+ local t = Instance.new("TextLabel")
+ t.BackgroundTransparency = 1
+ t.Text = value
+ t.TextSize = size
+ t.TextColor3 = color
+ t.Font = bold and Enum.Font.GothamBold or Enum.Font.Gotham
+ t.TextXAlignment = Enum.TextXAlignment.Left
+ t.TextWrapped = true
+ t.Parent = parent
+ return t
+end
+local shell = frame(widget,"DevKitShell",palette.bg)
+shell.Size = UDim2.fromScale(1,1)
+local side = frame(shell,"Sidebar",palette.sidebar)
+side.Size = UDim2.new(0,172,1,0)
+local mark = styledText(side,"DK",17,palette.text,true)
+mark.BackgroundTransparency = 0
+mark.BackgroundColor3 = palette.accent
+mark.TextXAlignment = Enum.TextXAlignment.Center
+mark.Size = UDim2.fromOffset(38,38)
+mark.Position = UDim2.fromOffset(12,12)
+round(mark,10)
+local brand = styledText(side,"DEVKIT",15,palette.text,true)
+brand.Position = UDim2.fromOffset(60,10)
+brand.Size = UDim2.fromOffset(108,24)
+local ver = styledText(side,"VERSION 1.3",10,palette.muted,false)
+ver.Position = UDim2.fromOffset(60,34)
+ver.Size = UDim2.fromOffset(108,18)
+local nav = Instance.new("ScrollingFrame")
+nav.BackgroundTransparency = 1
+nav.BorderSizePixel = 0
+nav.Position = UDim2.fromOffset(10,72)
+nav.Size = UDim2.new(1,-20,1,-114)
+nav.CanvasSize = UDim2.new()
+nav.AutomaticCanvasSize = Enum.AutomaticSize.Y
+nav.ScrollBarThickness = 3
+nav.Parent = side
+local navLayout = Instance.new("UIListLayout")
+navLayout.SortOrder = Enum.SortOrder.LayoutOrder
+navLayout.Padding = UDim.new(0,5)
+navLayout.Parent = nav
+local foot = styledText(side,"LOCAL  /  STUDIO",10,palette.muted,true)
+foot.Position = UDim2.new(0,12,1,-34)
+foot.Size = UDim2.new(1,-24,0,20)
+local header = frame(shell,"Header",palette.bg)
+header.Position = UDim2.fromOffset(188,10)
+header.Size = UDim2.new(1,-200,0,66)
+local heading = styledText(header,"Dashboard",24,palette.text,true)
+heading.Size = UDim2.new(1,0,0,34)
+local subheading = styledText(header,"Your project workspace",12,palette.muted,false)
+subheading.Position = UDim2.fromOffset(0,36)
+subheading.Size = UDim2.new(1,0,0,28)
+local content = frame(shell,"Content",palette.bg)
+content.Position = UDim2.fromOffset(182,82)
+content.Size = UDim2.new(1,-192,1,-94)
+local function page(name)
+ local p = frame(content,name,palette.bg)
+ p.Size = UDim2.fromScale(1,1)
+ p.Visible = false
+ return p
+end
+local diagnosticsPage = page("Diagnostics")
 local root = Instance.new("Frame")
 root.Size = UDim2.fromScale(1,1)
 root.BackgroundColor3 = Color3.fromRGB(24,26,32)
-root.Parent = widget
+root.Parent = diagnosticsPage
 local function label(parent, value, size)
  local l = Instance.new("TextLabel")
  l.BackgroundTransparency = 1
@@ -174,8 +257,7 @@ local function run()
  busy = false
 end
 -- Session-only snapshots: clone selected objects without overwriting originals.
-local assetWidget = plugin:CreateDockWidgetPluginGuiAsync("DevKitAssets", DockWidgetPluginGuiInfo.new(Enum.InitialDockState.Right,false,false,420,500,280,250))
-assetWidget.Title = "DevKit / Asset browser"
+local assetWidget = page("asset")
 local assetRoot = Instance.new("ScrollingFrame")
 assetRoot.Size = UDim2.fromScale(1,1)
 assetRoot.BackgroundColor3 = Color3.fromRGB(24,26,32)
@@ -235,11 +317,8 @@ refresh.Activated:Connect(function()
  end
  assetBusy = false
 end)
-local assetToggle = toolbar:CreateButton("Assets","Browse asset references","")
-assetToggle.Click:Connect(function() assetWidget.Enabled = not assetWidget.Enabled end)
 -- Explicit bulk replacement of supported asset references in selected trees.
-local editWidget = plugin:CreateDockWidgetPluginGuiAsync("DevKitAssetEditor", DockWidgetPluginGuiInfo.new(Enum.InitialDockState.Right,false,false,380,270,300,250))
-editWidget.Title = "DevKit / Asset editor"
+local editWidget = page("edit")
 local editRoot = Instance.new("Frame")
 editRoot.Size = UDim2.fromScale(1,1)
 editRoot.BackgroundColor3 = Color3.fromRGB(24,26,32)
@@ -326,13 +405,9 @@ editButton("Apply",0.5,function()
  end
  invalidate()
 end)
-local editToggle = toolbar:CreateButton("Asset editor","Replace selected asset references","")
-editToggle.Click:Connect(function() editWidget.Enabled = not editWidget.Enabled end)
 -- Persistent source-only backups stored in local plugin settings.
-local sourceBackup = toolbar:CreateButton("Source backup","Save selected script sources locally","")
-local restoreSource = toolbar:CreateButton("View source backup","Recover saved source into new ModuleScripts","")
 local backupKey = "SourceBackupV1_"..tostring(game.PlaceId)
-sourceBackup.Click:Connect(function()
+local function captureSource()
  if RunService:IsRunning() then warn("DevKit: stop playtesting first"); return end
  if game.PlaceId == 0 then warn("DevKit: publish or save a place with an ID before using source backup."); return end
  local records, seen, bytes = {},{},0
@@ -359,7 +434,7 @@ sourceBackup.Click:Connect(function()
   assert(plugin:GetSetting(backupKey.."_hex") == hex,"Backup write could not be verified")
  end)
  if ok then print("DevKit: saved "..#records.." script sources locally; replaces previous backup.") else warn(err) end
-end)
+end
 local function recoverSource(previous)
  if RunService:IsRunning() then warn("DevKit: stop playtesting first"); return end
  if game.PlaceId == 0 then return end
@@ -392,12 +467,8 @@ local function recoverSource(previous)
  history:FinishRecording(recording,Enum.FinishRecordingOperation.Commit)
  Selection:Set({folder})
 end
-restoreSource.Click:Connect(function() recoverSource(false) end)
-local previousSource = toolbar:CreateButton("Previous backup","Recover previous source backup","")
-previousSource.Click:Connect(function() recoverSource(true) end)
 local snapshots = {}
-local backupWidget = plugin:CreateDockWidgetPluginGuiAsync("DevKitSnapshots", DockWidgetPluginGuiInfo.new(Enum.InitialDockState.Right,false,false,360,220,280,180))
-backupWidget.Title = "DevKit / Session snapshots"
+local backupWidget = page("backup")
 local backupRoot = Instance.new("Frame")
 backupRoot.Size = UDim2.fromScale(1,1)
 backupRoot.BackgroundColor3 = Color3.fromRGB(24,26,32)
@@ -466,8 +537,6 @@ history:FinishRecording(recording,Enum.FinishRecordingOperation.Cancel)
  Selection:Set(restored)
  status.Text = "Restored "..#restored.." copies. Originals unchanged."
 end)
-local backupToggle = toolbar:CreateButton("Snapshots","Open session snapshots","")
-backupToggle.Click:Connect(function() backupWidget.Enabled = not backupWidget.Enabled end)
 plugin.Unloading:Connect(function()
  for _, saved in snapshots do saved:Destroy() end
 end)
@@ -476,8 +545,7 @@ toggle.Click:Connect(function() widget.Enabled = not widget.Enabled end)
 widget:GetPropertyChangedSignal("Enabled"):Connect(function() toggle:SetActive(widget.Enabled) end)
 
 -- Productivity panel: read-only global search and live local statistics.
-local toolsWidget = plugin:CreateDockWidgetPluginGuiAsync("DevKitTools",DockWidgetPluginGuiInfo.new(Enum.InitialDockState.Right,false,false,420,500,300,300))
-toolsWidget.Title = "DevKit / Search and metrics"
+local toolsWidget = page("tools")
 local toolsRoot = Instance.new("Frame")
 toolsRoot.Size = UDim2.fromScale(1,1)
 toolsRoot.BackgroundColor3 = Color3.fromRGB(24,26,32)
@@ -542,7 +610,7 @@ searchButton.Activated:Connect(function()
 end)
 local metricsElapsed, frames = 0,0
 local connection = RunService.Heartbeat:Connect(function(dt)
- if not toolsWidget.Enabled then metricsElapsed = 0; frames = 0; return end
+ if not widget.Enabled or not toolsWidget.Visible then metricsElapsed = 0; frames = 0; return end
  metricsElapsed += dt
  frames += 1
  if metricsElapsed >= 1 then
@@ -553,13 +621,9 @@ local connection = RunService.Heartbeat:Connect(function(dt)
  end
 end)
 plugin.Unloading:Connect(function() connection:Disconnect() end)
-local toolsToggle = toolbar:CreateButton("Search and metrics","Search project and view local metrics","")
-toolsToggle.Click:Connect(function() toolsWidget.Enabled = not toolsWidget.Enabled end)
 
 -- Safe productivity actions, scoped to explicit selection.
-local organize = toolbar:CreateButton("Organize","Open bulk rename and optimization tools","")
-local organizeWidget = plugin:CreateDockWidgetPluginGuiAsync("DevKitOrganize",DockWidgetPluginGuiInfo.new(Enum.InitialDockState.Right,false,false,360,300,300,250))
-organizeWidget.Title = "DevKit / Organize"
+local organizeWidget = page("organize")
 local panel = Instance.new("Frame")
 panel.Size = UDim2.fromScale(1,1)
 panel.BackgroundColor3 = Color3.fromRGB(24,26,32)
@@ -608,11 +672,8 @@ makeButton("Apply preview (undoable)",116,function()
  note.Text = ok and "Applied. Use Studio Undo to revert." or tostring(err)
  plan = nil
 end)
-organize.Click:Connect(function() organizeWidget.Enabled = not organizeWidget.Enabled end)
 
-local dependencyToggle = toolbar:CreateButton("Dependencies","Inspect literal module dependencies","")
-local depWidget = plugin:CreateDockWidgetPluginGuiAsync("DevKitDependencies",DockWidgetPluginGuiInfo.new(Enum.InitialDockState.Right,false,false,420,400,300,250))
-depWidget.Title = "DevKit / Dependency report"
+local depWidget = page("dep")
 local depText = Instance.new("TextBox")
 depText.Size = UDim2.new(1,-12,1,-12)
 depText.Position = UDim2.fromOffset(6,6)
@@ -623,9 +684,7 @@ depText.TextYAlignment = Enum.TextYAlignment.Top
 depText.TextXAlignment = Enum.TextXAlignment.Left
 depText.ClearTextOnFocus = false
 depText.Parent = depWidget
-dependencyToggle.Click:Connect(function()
- depWidget.Enabled = not depWidget.Enabled
- if not depWidget.Enabled then return end
+local function refreshDependencies()
  local lines = {"Literal numeric require dependencies (heuristic; selected trees only)"}
  local seen = {}
  local function inspect(obj)
@@ -643,10 +702,9 @@ dependencyToggle.Click:Connect(function()
   for _,child in obj:GetDescendants() do inspect(child) end
  end
  depText.Text = table.concat(lines,"\n")
-end)
+end
 
-local reportWidget = plugin:CreateDockWidgetPluginGuiAsync("DevKitReport",DockWidgetPluginGuiInfo.new(Enum.InitialDockState.Right,false,false,480,500,300,250))
-reportWidget.Title = "DevKit / Copyable audit report"
+local reportWidget = page("report")
 local report = Instance.new("TextBox")
 report.Size = UDim2.new(1,-16,1,-16)
 report.Position = UDim2.fromOffset(8,8)
@@ -657,29 +715,142 @@ report.TextYAlignment = Enum.TextYAlignment.Top
 report.TextXAlignment = Enum.TextXAlignment.Left
 report.ClearTextOnFocus = false
 report.Parent = reportWidget
-local reportToggle = toolbar:CreateButton("Report","View and copy last audit report","")
-reportToggle.Click:Connect(function() report.Text = lastReport; reportWidget.Enabled = not reportWidget.Enabled end)
-local home = toolbar:CreateButton("Home","Open DevKit navigation","")
-local homeWidget = plugin:CreateDockWidgetPluginGuiAsync("DevKitHome",DockWidgetPluginGuiInfo.new(Enum.InitialDockState.Right,false,false,320,420,240,280))
-homeWidget.Title = "Roblox DevKit"
-local nav = Instance.new("Frame")
-nav.Size = UDim2.fromScale(1,1)
-nav.BackgroundColor3 = Color3.fromRGB(24,26,32)
-nav.Parent = homeWidget
-local navLayout = Instance.new("UIListLayout")
-navLayout.Padding = UDim.new(0,5)
-navLayout.Parent = nav
-for _,entry in {{"Diagnostics",widget},{"Assets",assetWidget},{"Asset editor",editWidget},{"Snapshots",backupWidget},{"Search and metrics",toolsWidget},{"Organize",organizeWidget},{"Dependencies",depWidget},{"Audit report",reportWidget}} do
- local b = Instance.new("TextButton")
- b.Size = UDim2.new(1,0,0,38)
- b.BackgroundColor3 = Color3.fromRGB(42,45,55)
- b.TextColor3 = Color3.new(1,1,1)
- b.Font = Enum.Font.Gotham
- b.Text = entry[1]
- b.Parent = nav
- b.Activated:Connect(function()
-  if entry[2] == reportWidget then report.Text = lastReport end
-  entry[2].Enabled = true
- end)
+
+-- Unified pages: every action is reachable from one docked workspace.
+action("Save selected script sources",180,captureSource)
+action("Recover latest source backup",220,function() recoverSource(false) end)
+action("Recover previous source backup",260,function() recoverSource(true) end)
+local backupHelp = label(backupRoot,"Source backups require a published place ID. Recovery creates ModuleScripts in ServerStorage. See Studio Output for backup status.",12)
+backupHelp.Position = UDim2.fromOffset(8,302)
+backupHelp.Size = UDim2.new(1,-16,0,72)
+-- Ensure the backup controls remain reachable in smaller docks.
+local backupScroll = Instance.new("ScrollingFrame")
+backupScroll.Size = UDim2.fromScale(1,1)
+backupScroll.BackgroundTransparency = 1
+backupScroll.BorderSizePixel = 0
+backupScroll.CanvasSize = UDim2.fromOffset(0,390)
+backupScroll.ScrollBarThickness = 5
+backupScroll.Parent = backupWidget
+backupRoot.Parent = backupScroll
+backupRoot.Size = UDim2.new(1,-8,0,390)
+depText.Position = UDim2.fromOffset(8,50)
+depText.Size = UDim2.new(1,-16,1,-58)
+local depRefresh = Instance.new("TextButton")
+depRefresh.Text = "Refresh selected dependencies"
+depRefresh.Size = UDim2.new(1,-16,0,36)
+depRefresh.Position = UDim2.fromOffset(8,6)
+depRefresh.Parent = depWidget
+depRefresh.Activated:Connect(refreshDependencies)
+local dashboard = page("Dashboard")
+local settings = page("Settings")
+local pages = {}
+local current
+local function selectPage(name)
+ local selected = pages[name]
+ if not selected then return end
+ for _,p in pairs(pages) do
+  p.panel.Visible = p == selected
+  p.button.BackgroundColor3 = p == selected and palette.accent or palette.sidebar
+  p.button.TextColor3 = p == selected and palette.text or palette.muted
+ end
+ current = name
+ heading.Text = name
+ subheading.Text = selected.description
+ if name == "Reports" then report.Text = lastReport end
+ if name == "Dependencies" then refreshDependencies() end
 end
-home.Click:Connect(function() homeWidget.Enabled = not homeWidget.Enabled end)
+local function navItem(name, description, panel)
+ local b = Instance.new("TextButton")
+ b.Name = name
+ b.Size = UDim2.new(1,-4,0,34)
+ b.Text = "   "..name
+ b.TextXAlignment = Enum.TextXAlignment.Left
+ b.TextSize = 13
+ b.TextColor3 = palette.muted
+ b.BackgroundColor3 = palette.sidebar
+ b.BorderSizePixel = 0
+ b.Font = Enum.Font.GothamMedium
+ b.AutoButtonColor = false
+ b.LayoutOrder = #nav:GetChildren()
+ round(b,7)
+ b.Parent = nav
+ pages[name] = {panel=panel,button=b,description=description}
+ b.Activated:Connect(function() selectPage(name) end)
+ b.MouseEnter:Connect(function() if current ~= name then b.BackgroundColor3 = palette.hover end end)
+ b.MouseLeave:Connect(function() if current ~= name then b.BackgroundColor3 = palette.sidebar end end)
+end
+navItem("Dashboard","Your project workspace",dashboard)
+navItem("Diagnostics","Scan, filter and inspect project findings",diagnosticsPage)
+navItem("Assets","Browse asset references across the project",assetWidget)
+navItem("Asset editor","Preview and apply reversible reference changes",editWidget)
+navItem("Search & metrics","Find instances, scripts and tags",toolsWidget)
+navItem("Organize","Preview bulk renaming and optimization",organizeWidget)
+navItem("Backups","Session snapshots and local source recovery",backupWidget)
+navItem("Dependencies","Inspect literal module dependencies",depWidget)
+navItem("Reports","Review and copy your last diagnostic report",reportWidget)
+navItem("Settings","About this build and safety information",settings)
+local function homeCard(parent, y, titleText, detail, buttonText, callback)
+ local c = frame(parent,"Card",palette.panel)
+ c.Size = UDim2.new(1,-12,0,112)
+ c.Position = UDim2.fromOffset(6,y)
+ round(c,10)
+ local a = styledText(c,titleText,16,palette.text,true)
+ a.Position = UDim2.fromOffset(12,8); a.Size = UDim2.new(1,-24,0,24)
+ local d = styledText(c,detail,12,palette.muted,false)
+ d.Position = UDim2.fromOffset(12,34); d.Size = UDim2.new(1,-24,0,34)
+ local b = Instance.new("TextButton")
+ b.Name = "PrimaryAction"
+ b.Text = buttonText
+ b.Position = UDim2.fromOffset(12,76); b.Size = UDim2.new(1,-24,0,28)
+ b.Parent = c
+ b.Activated:Connect(callback)
+end
+local dashScroll = Instance.new("ScrollingFrame")
+dashScroll.BackgroundTransparency = 1
+dashScroll.BorderSizePixel = 0
+dashScroll.Size = UDim2.fromScale(1,1)
+dashScroll.CanvasSize = UDim2.fromOffset(0,366)
+dashScroll.ScrollBarThickness = 5
+dashScroll.Parent = dashboard
+homeCard(dashScroll,4,"Project health","Scan for performance, cleanup and advisory security findings.","Run project scan",function() selectPage("Diagnostics"); run() end)
+homeCard(dashScroll,124,"Asset management","Find references and make previewable, undoable changes.","Browse assets",function() selectPage("Assets") end)
+homeCard(dashScroll,244,"Recovery tools","Create session snapshots or back up selected script sources.","Open backups",function() selectPage("Backups") end)
+local about = styledText(settings,"Roblox DevKit 1.3.0\nMIT License | Local Studio tools\n\nDiagnostics are heuristic, not measured performance or a security guarantee. Changes require a preview where applicable. Source backups are not full project backups.\n\nUse Studio Undo for supported edits. Test on a disposable place before editing production projects.",14,palette.text,false)
+about.TextYAlignment = Enum.TextYAlignment.Top
+about.Position = UDim2.fromOffset(12,12)
+about.Size = UDim2.new(1,-24,1,-24)
+local function polish(obj)
+ if obj:IsA("TextButton") and not obj:IsDescendantOf(nav) then
+  obj.BorderSizePixel = 0
+  obj.BackgroundColor3 = obj.Name == "PrimaryAction" and palette.accent or palette.panel
+  obj.TextColor3 = palette.text
+  obj.Font = Enum.Font.GothamMedium
+  obj.TextSize = 13
+  obj.TextWrapped = true
+  obj.AutoButtonColor = false
+  round(obj,7)
+  local base = obj.BackgroundColor3
+  obj.MouseEnter:Connect(function() obj.BackgroundColor3 = palette.hover end)
+  obj.MouseLeave:Connect(function() obj.BackgroundColor3 = base end)
+ elseif obj:IsA("TextBox") then
+  obj.BackgroundColor3 = palette.panel
+  obj.TextColor3 = palette.text
+  obj.PlaceholderColor3 = palette.muted
+  obj.Font = Enum.Font.Gotham
+  obj.TextSize = 13
+  obj.BorderSizePixel = 0
+  round(obj,7)
+  local pad = Instance.new("UIPadding")
+  pad.PaddingLeft = UDim.new(0,8); pad.PaddingRight = UDim.new(0,8)
+  pad.Parent = obj
+ elseif obj:IsA("ScrollingFrame") then
+  obj.BorderSizePixel = 0
+  obj.ScrollBarImageColor3 = palette.muted
+ elseif obj:IsA("Frame") and obj.BackgroundColor3 == Color3.fromRGB(24,26,32) then
+  obj.BackgroundColor3 = palette.bg
+  obj.BorderSizePixel = 0
+ end
+end
+for _,obj in content:GetDescendants() do polish(obj) end
+content.DescendantAdded:Connect(polish)
+selectPage("Dashboard")
