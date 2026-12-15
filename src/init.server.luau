@@ -1,4 +1,4 @@
--- Roblox DevKit v0.4.0
+-- Roblox DevKit v0.5.0
 -- Studio-only, project diagnostics and session snapshots.
 assert(plugin, "DevKit must run as a Studio plugin")
 local RunService = game:GetService("RunService")
@@ -75,6 +75,8 @@ local function run()
   if child ~= layout then child:Destroy() end
  end
  local count, scripts, parts, emitters = 0,0,0,0
+ local started = os.clock()
+ local categories = {}
  local findings = {}
  local totalFindings = 0
  local unreadable = 0
@@ -82,6 +84,8 @@ local function run()
  local emptyFolders = 0
  local function warnObject(obj, reason)
   totalFindings += 1
+  local category = reason:match("^([^:]+):") or "Review"
+  categories[category] = (categories[category] or 0) + 1
   if #findings < 200 then table.insert(findings,{obj,reason}) end
  end
  local ok, err = pcall(function()
@@ -100,6 +104,9 @@ local function run()
      local readable, source = pcall(function() return obj.Source end)
      if not readable then unreadable += 1 end
      if readable then
+      if source:find("require%s*%(%s*%d+") then warnObject(obj,"Security: numeric module dependency; verify ownership") end
+      if source:find("HttpService") and (source:find("GetAsync") or source:find("PostAsync") or source:find("RequestAsync")) then warnObject(obj,"Security: possible HTTP usage; review destination") end
+      if source:find("string%.char%s*%(") and source:find("loadstring") then warnObject(obj,"Security: possible encoded dynamic code; inspect manually") end
       if source:find("loadstring%s*%(") then warnObject(obj,"Script: dynamic code execution; review trust boundary") end
       if source:find("getfenv%s*%(") or source:find("setfenv%s*%(") then warnObject(obj,"Script: legacy environment API; review compatibility") end
       if source:find("wait%s*%(") and not source:find("task%.wait%s*%(") then warnObject(obj,"Script: possible legacy wait call; inspect source") end
@@ -134,8 +141,13 @@ local function run()
   if uses > 1 then reusedAssets += 1 end
  end
  local summary = label(results,string.format("Instances: %d | Parts: %d\nScripts: %d | Emitters: %d\nFindings shown: %d / %d\nAsset references: %d unique, %d reused\nEmpty folders: %d | Unreadable scripts: %d",count,parts,scripts,emitters,#findings,totalFindings,uniqueAssets,reusedAssets,emptyFolders,unreadable),14)
+ local breakdown = {}
+ for category, n in categories do table.insert(breakdown,category..": "..n) end
+ table.sort(breakdown)
+ summary.Text ..= "\nScan seconds: "..string.format("%.2f",os.clock()-started).."\n"..table.concat(breakdown," | ")
  summary.LayoutOrder = -2
- summary.Size = UDim2.new(1,-8,0,112)
+ summary.AutomaticSize = Enum.AutomaticSize.Y
+ summary.Size = UDim2.new(1,-8,0,140)
  if not ok then
   local errorLabel = label(results,"Scan incomplete: "..tostring(err),14)
   errorLabel.Size = UDim2.new(1,-8,0,80)
