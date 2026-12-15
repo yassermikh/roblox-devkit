@@ -45,3 +45,6 @@ Source backup: explicitly capture selected scripts into local plugin settings, k
 
 ## Reliability notes
 New source backups use hex-encoded JSON and verify settings read-back. This is not encryption. Do not store secrets in scripts. Editing and recovery are blocked during playtesting. Runtime tests remain pending.
+
+## v1.0.0-rc.1 (development candidate)
+Adds categorized diagnostics, advisory security rules, global name/source/tag search, local heartbeat and memory metrics, previewable numbered renaming and shadow optimization, literal numeric require reports, previous source backup recovery, copyable audit reports and central navigation. All new Studio behavior requires runtime testing. This is not a stable release. Full automatic backups, graphical dependencies, comprehensive optimization, themes and keyboard shortcuts remain future work.
