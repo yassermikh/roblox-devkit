@@ -1,4 +1,4 @@
--- Roblox DevKit v0.2.0
+-- Roblox DevKit v0.3.0
 -- Studio-only, project diagnostics and session snapshots.
 local Selection = game:GetService("Selection")
 local toolbar = plugin:CreateToolbar("DevKit")
@@ -155,6 +155,67 @@ local function run()
  busy = false
 end
 -- Session-only snapshots: clone selected objects without overwriting originals.
+local assetWidget = plugin:CreateDockWidgetPluginGui("DevKitAssets", DockWidgetPluginGuiInfo.new(Enum.InitialDockState.Right,false,false,420,500,280,250))
+assetWidget.Title = "DevKit / Asset browser"
+local assetRoot = Instance.new("ScrollingFrame")
+assetRoot.Size = UDim2.fromScale(1,1)
+assetRoot.BackgroundColor3 = Color3.fromRGB(24,26,32)
+assetRoot.AutomaticCanvasSize = Enum.AutomaticSize.Y
+assetRoot.CanvasSize = UDim2.fromOffset(0,0)
+assetRoot.Parent = assetWidget
+local assetLayout = Instance.new("UIListLayout")
+assetLayout.Parent = assetRoot
+local refresh = Instance.new("TextButton")
+refresh.Size = UDim2.new(1,-12,0,40)
+refresh.Text = "Refresh asset references"
+refresh.LayoutOrder = -1
+refresh.Parent = assetRoot
+local assetBusy = false
+refresh.Activated:Connect(function()
+ if assetBusy then return end
+ assetBusy = true
+ for _, child in assetRoot:GetChildren() do
+  if child ~= refresh and child ~= assetLayout then child:Destroy() end
+ end
+ local groups = {}
+ local ok, err = pcall(function()
+  for i,obj in game:GetDescendants() do
+   local id
+   if obj:IsA("Sound") then id = obj.SoundId
+   elseif obj:IsA("Decal") or obj:IsA("Texture") then id = obj.Texture
+   elseif obj:IsA("MeshPart") then id = obj.MeshId
+   elseif obj:IsA("Animation") then id = obj.AnimationId
+   elseif obj:IsA("ImageLabel") or obj:IsA("ImageButton") then id = obj.Image end
+   if id and id ~= "" then
+    groups[id] = groups[id] or {}
+    table.insert(groups[id],obj)
+   end
+   if i % 500 == 0 then task.wait() end
+  end
+ end)
+ local ids = {}
+ for id in groups do table.insert(ids,id) end
+ table.sort(ids)
+ local summary = label(assetRoot,ok and ("Unique references: "..#ids.." | Showing up to 300") or ("Incomplete: "..tostring(err)),14)
+ summary.Size = UDim2.new(1,-12,0,48)
+ for i,id in ids do
+  if i > 300 then break end
+  local objects = groups[id]
+  local b = Instance.new("TextButton")
+  b.Size = UDim2.new(1,-12,0,52)
+  b.TextWrapped = true
+  b.Text = id.." | "..#objects.." references"
+  b.Parent = assetRoot
+  b.Activated:Connect(function()
+   local live = {}
+   for _,obj in objects do if obj:IsDescendantOf(game) then table.insert(live,obj) end end
+   Selection:Set(live)
+  end)
+ end
+ assetBusy = false
+end)
+local assetToggle = toolbar:CreateButton("Assets","Browse asset references","")
+assetToggle.Click:Connect(function() assetWidget.Enabled = not assetWidget.Enabled end)
 local snapshots = {}
 local backupWidget = plugin:CreateDockWidgetPluginGui("DevKitSnapshots", DockWidgetPluginGuiInfo.new(Enum.InitialDockState.Right,false,false,360,220,280,180))
 backupWidget.Title = "DevKit / Session snapshots"
