@@ -1,6 +1,9 @@
 # Roblox DevKit
 
-## Easy Windows installation (v1.2 development)
+## Easy Windows installation (v1.2.1 preview)
+Download the ZIP from [Releases](https://github.com/yassermikh/roblox-devkit/releases), extract it and run `Open DevKit Installer.cmd`. Select the local Plugins folder, then Install / Update. For custom launchers, existing candidate folders are listed but not verified; use Browse to select the actual Studio plugin folder. The original command installer remains a standard-folder fallback. PowerShell policy may block downloaded scripts; inspect and unblock the script only if you trust it. Windows and Voidstrap runtime tests are pending.
+
+### Alternative build download
 1. Open [GitHub Actions](https://github.com/yassermikh/roblox-devkit/actions) and select the latest successful Build plugin run.
 2. Download the `DevKit-Windows` artifact (GitHub sign-in may be required), then extract the entire ZIP.
 3. Close Studio and double-click `Install DevKit.cmd`.
