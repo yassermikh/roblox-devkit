@@ -15,7 +15,7 @@ jobs:
           python-version: '3.12'
       - run: python scripts/check.py
       - uses: ok-nick/setup-aftman@v0.4.2
-      - run: rojo build -o RobloxDevKit.rbxm
+      - run: bash scripts/build.sh
       - uses: actions/upload-artifact@v4
         with:
           name: RobloxDevKit
@@ -25,7 +25,7 @@ jobs:
         run: |
           mkdir -p DevKit-Windows
           cp RobloxDevKit.rbxm DevKit-Windows/
-          cp "installer/Install DevKit.cmd" DevKit-Windows/
+          cp "installer/Open DevKit Installer.cmd" installer/DevKitInstaller.ps1 LICENSE DevKit-Windows/
       - uses: actions/upload-artifact@v4
         with:
           name: DevKit-Windows
