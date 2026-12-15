@@ -1,6 +1,6 @@
 # Roblox DevKit
 
-An early-stage Roblox Studio plugin for read-only project diagnostics.
+An early-stage Roblox Studio plugin for diagnostics, asset reference editing and recovery tools.
 
 ## Current features
 - Dockable diagnostics panel.
@@ -21,7 +21,7 @@ Asset reuse is informational, not evidence of waste. Empty folders may be intent
 Install Rojo, clone this repository and run `rojo build -o RobloxDevKit.rbxm` in the repository root. Insert the model into a disposable Studio place and save the script as a local plugin using the context menu. Remove the inserted script from the place afterward. Open DevKit from the Plugins toolbar.
 
 ## Status
-Initial implementation, not yet tested in Studio. Asset editing and automatic cleanup are not implemented. Session snapshots and native backup guidance are available.
+Initial implementation, not yet tested in Studio. Asset editing is implemented but runtime validation is pending. Automatic cleanup is not implemented. Session snapshots and native backup guidance are available.
 
 See [manual testing instructions](docs/testing.md). Contributions and reproducible bug reports are welcome. Never include private game source or credentials.
 
@@ -42,3 +42,6 @@ See [backup guidance](docs/backups.md). Automatic persistent backups are not imp
 ## v0.4.0 development
 Asset editor: select trees, enter old/new numeric IDs, preview, then apply. Supports sounds, decals, textures, animations and GUI images; exact rbxassetid:// matches only. Undo supported. Mesh replacement is excluded.
 Source backup: explicitly capture selected scripts into local plugin settings, keyed by nonzero place ID. Up to 30 scripts and 100 KB total source; previous capture is replaced. Recover into ModuleScripts in ServerStorage. This is not automatic or a full project backup; local settings can be lost. Runtime validation pending.
+
+## Reliability notes
+New source backups use hex-encoded JSON and verify settings read-back. This is not encryption. Do not store secrets in scripts. Editing and recovery are blocked during playtesting. Runtime tests remain pending.
