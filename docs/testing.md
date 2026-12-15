@@ -12,3 +12,10 @@ Pending execution in Roblox Studio.
 8. Test with a large project and record scan duration and responsiveness.
 
 Record actual results before marking a release tested.
+
+## Snapshot and expanded diagnostics tests (pending)
+- Capture two ordinary parts, restore copies, verify originals remain and undo restores the previous state.
+- Select nested objects and verify only the top-level selection is captured.
+- Verify script-containing and non-archivable trees are skipped.
+- Verify empty capture preserves previous snapshots and closing Studio loses them.
+- Verify script warnings are advisory and check false positives in comments and strings.
