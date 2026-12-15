@@ -1,5 +1,13 @@
 # Roblox DevKit
 
+## Easy Windows installation (v1.2 development)
+1. Open [GitHub Actions](https://github.com/yassermikh/roblox-devkit/actions) and select the latest successful Build plugin run.
+2. Download the `DevKit-Windows` artifact (GitHub sign-in may be required), then extract the entire ZIP.
+3. Close Studio and double-click `Install DevKit.cmd`.
+4. Open Studio and find DevKit under Plugins.
+
+No administrator access or Rojo required. The installer copies the bundled model into the standard local Roblox Plugins directory, verifies the copy, and retains a backup when replacing an existing installation. Custom Studio installations may need manual installation. Windows runtime validation pending.
+
 An early-stage Roblox Studio plugin for diagnostics, asset reference editing and recovery tools.
 
 ## Current features
