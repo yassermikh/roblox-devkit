@@ -1,4 +1,4 @@
--- Roblox DevKit v0.6.0
+-- Roblox DevKit v0.7.0
 -- Studio-only, project diagnostics and session snapshots.
 assert(plugin, "DevKit must run as a Studio plugin")
 local RunService = game:GetService("RunService")
@@ -546,3 +546,57 @@ end)
 plugin.Unloading:Connect(function() connection:Disconnect() end)
 local toolsToggle = toolbar:CreateButton("Search and metrics","Search project and view local metrics","")
 toolsToggle.Click:Connect(function() toolsWidget.Enabled = not toolsWidget.Enabled end)
+
+-- Safe productivity actions, scoped to explicit selection.
+local organize = toolbar:CreateButton("Organize","Open bulk rename and optimization tools","")
+local organizeWidget = plugin:CreateDockWidgetPluginGuiAsync("DevKitOrganize",DockWidgetPluginGuiInfo.new(Enum.InitialDockState.Right,false,false,360,300,300,250))
+organizeWidget.Title = "DevKit / Organize"
+local panel = Instance.new("Frame")
+panel.Size = UDim2.fromScale(1,1)
+panel.BackgroundColor3 = Color3.fromRGB(24,26,32)
+panel.Parent = organizeWidget
+local prefix = Instance.new("TextBox")
+prefix.Size = UDim2.new(1,-16,0,36)
+prefix.Position = UDim2.fromOffset(8,8)
+prefix.PlaceholderText = "Rename prefix"
+prefix.Text = ""
+prefix.Parent = panel
+local note = label(panel,"Select objects. Preview before applying.",14)
+note.Position = UDim2.fromOffset(8,150)
+note.Size = UDim2.new(1,-16,0,130)
+local plan
+local function makeButton(name,y,fn)
+ local b = Instance.new("TextButton")
+ b.Size = UDim2.new(1,-16,0,30)
+ b.Position = UDim2.fromOffset(8,y)
+ b.Text = name
+ b.Parent = panel
+ b.Activated:Connect(fn)
+end
+Selection.SelectionChanged:Connect(function() plan = nil end)
+prefix:GetPropertyChangedSignal("Text"):Connect(function() plan = nil end)
+makeButton("Preview numbered rename",48,function()
+ plan = {}
+ if prefix.Text == "" then note.Text = "Enter a prefix."; return end
+ for i,obj in Selection:Get() do table.insert(plan,{obj,"Name",obj.Name,prefix.Text.."_"..i}) end
+ note.Text = "Rename "..#plan.." selected objects. Apply to confirm."
+end)
+makeButton("Preview invisible part shadow optimization",82,function()
+ plan = {}
+ for _,obj in Selection:Get() do
+  if obj:IsA("BasePart") and obj.Transparency == 1 and obj.CastShadow then table.insert(plan,{obj,"CastShadow",true,false}) end
+ end
+ note.Text = "Disable shadows on "..#plan.." selected fully transparent parts. Review intent."
+end)
+makeButton("Apply preview (undoable)",116,function()
+ if RunService:IsRunning() or not plan or #plan == 0 then note.Text = "Stop playtesting and preview a change first."; return end
+ for _,p in plan do if not p[1]:IsDescendantOf(game) or p[1][p[2]] ~= p[3] then plan = nil; note.Text = "Objects changed; preview again."; return end end
+ local history = game:GetService("ChangeHistoryService")
+ local recording = history:TryBeginRecording("DevKitOrganize","DevKit bulk edit")
+ if not recording then return end
+ local ok,err = pcall(function() for _,p in plan do p[1][p[2]] = p[4] end end)
+ history:FinishRecording(recording,ok and Enum.FinishRecordingOperation.Commit or Enum.FinishRecordingOperation.Cancel)
+ note.Text = ok and "Applied. Use Studio Undo to revert." or tostring(err)
+ plan = nil
+end)
+organize.Click:Connect(function() organizeWidget.Enabled = not organizeWidget.Enabled end)
