@@ -1,4 +1,4 @@
--- Roblox DevKit v0.9.0
+-- Roblox DevKit v1.0.0-rc.1
 -- Studio-only, project diagnostics and session snapshots.
 assert(plugin, "DevKit must run as a Studio plugin")
 local RunService = game:GetService("RunService")
@@ -360,11 +360,12 @@ sourceBackup.Click:Connect(function()
  end)
  if ok then print("DevKit: saved "..#records.." script sources locally; replaces previous backup.") else warn(err) end
 end)
-restoreSource.Click:Connect(function()
+local function recoverSource(previous)
  if RunService:IsRunning() then warn("DevKit: stop playtesting first"); return end
  if game.PlaceId == 0 then return end
  local ok,records = pcall(function()
-  local hex = plugin:GetSetting(backupKey.."_hex")
+  local hex = plugin:GetSetting(backupKey..(previous and "_previous" or "_hex"))
+  if previous then assert(type(hex) == "string","No previous backup") end
   local json
   if type(hex) == "string" then
    assert(#hex % 2 == 0 and not hex:find("[^0-9a-f]"),"Invalid backup encoding")
@@ -390,7 +391,10 @@ restoreSource.Click:Connect(function()
  if not success then folder:Destroy(); history:FinishRecording(recording,Enum.FinishRecordingOperation.Cancel); warn(err); return end
  history:FinishRecording(recording,Enum.FinishRecordingOperation.Commit)
  Selection:Set({folder})
-end)
+end
+restoreSource.Click:Connect(function() recoverSource(false) end)
+local previousSource = toolbar:CreateButton("Previous backup","Recover previous source backup","")
+previousSource.Click:Connect(function() recoverSource(true) end)
 local snapshots = {}
 local backupWidget = plugin:CreateDockWidgetPluginGuiAsync("DevKitSnapshots", DockWidgetPluginGuiInfo.new(Enum.InitialDockState.Right,false,false,360,220,280,180))
 backupWidget.Title = "DevKit / Session snapshots"
