@@ -38,3 +38,7 @@ The GitHub Actions Build plugin workflow checks repository structure and builds 
 
 ## Persistent backups
 See [backup guidance](docs/backups.md). Automatic persistent backups are not implemented.
+
+## v0.4.0 development
+Asset editor: select trees, enter old/new numeric IDs, preview, then apply. Supports sounds, decals, textures, animations and GUI images; exact rbxassetid:// matches only. Undo supported. Mesh replacement is excluded.
+Source backup: explicitly capture selected scripts into local plugin settings, keyed by nonzero place ID. Up to 30 scripts and 100 KB total source; previous capture is replaced. Recover into ModuleScripts in ServerStorage. This is not automatic or a full project backup; local settings can be lost. Runtime validation pending.
