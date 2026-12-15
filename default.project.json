@@ -1,6 +1,6 @@
 {
   "name": "RobloxDevKit",
   "tree": {
-    "$path": "src/init.server.luau"
+    "$path": "src"
   }
 }
