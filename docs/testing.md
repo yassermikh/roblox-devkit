@@ -19,3 +19,9 @@ Record actual results before marking a release tested.
 - Verify script-containing and non-archivable trees are skipped.
 - Verify empty capture preserves previous snapshots and closing Studio loses them.
 - Verify script warnings are advisory and check false positives in comments and strings.
+
+## v0.4.0 tests (pending)
+- Preview asset replacement in selected trees, change selection and verify Apply requires a new preview.
+- Apply to disposable assets, verify only matching references change, then undo.
+- In a disposable published place capture selected script sources, restart Studio, recover and compare source text. Verify originals unchanged and undo recovery.
+- Verify no source backup is attempted for place ID zero.
