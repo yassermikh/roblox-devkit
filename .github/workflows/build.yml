@@ -21,3 +21,13 @@ jobs:
           name: RobloxDevKit
           path: RobloxDevKit.rbxm
           if-no-files-found: error
+      - name: Package Windows installer
+        run: |
+          mkdir -p DevKit-Windows
+          cp RobloxDevKit.rbxm DevKit-Windows/
+          cp "installer/Install DevKit.cmd" DevKit-Windows/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DevKit-Windows
+          path: DevKit-Windows/
+          if-no-files-found: error
