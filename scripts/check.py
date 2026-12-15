@@ -10,3 +10,8 @@ assert source.read_text().strip(), "Empty plugin"
 for path in ("README.md", "docs/testing.md"):
     assert (root / path).is_file(), path
 print("Repository structure checks passed (not Studio runtime tests).")
+src = source.read_text()
+assert src.count("toolbar:CreateButton(") == 1, "Expected exactly one toolbar button"
+assert src.count("plugin:CreateDockWidgetPluginGuiAsync(") == 1, "Expected exactly one dock widget"
+assert "v1.3.0" in src
+print("Single-window structure checks passed.")
