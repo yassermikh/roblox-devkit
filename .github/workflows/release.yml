@@ -1,4 +1,4 @@
-name: Publish v1.3.0 unified workspace
+name: Publish v1.3.0 unified workspace (validated packaging)
 on:
   push:
     paths:
