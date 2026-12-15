@@ -21,7 +21,7 @@ Asset reuse is informational, not evidence of waste. Empty folders may be intent
 Install Rojo, clone this repository and run `rojo build -o RobloxDevKit.rbxm` in the repository root. Insert the model into a disposable Studio place and save the script as a local plugin using the context menu. Remove the inserted script from the place afterward. Open DevKit from the Plugins toolbar.
 
 ## Status
-Initial implementation, not yet tested in Studio. Asset editing, automatic cleanup and backups are planned; inventory and cleanup hints are implemented.
+Initial implementation, not yet tested in Studio. Asset editing and automatic cleanup are not implemented. Session snapshots and native backup guidance are available.
 
 See [manual testing instructions](docs/testing.md). Contributions and reproducible bug reports are welcome. Never include private game source or credentials.
 
@@ -29,3 +29,12 @@ See [manual testing instructions](docs/testing.md). Contributions and reproducib
 Open Snapshots from the toolbar. Capture up to 20 selected Workspace objects, excluding script-containing or non-archivable trees. Capture replaces the previous snapshot only when at least one object is captured. Restore creates copies in Workspace with undo recording; originals are unchanged. Snapshots are memory-only and disappear on plugin unload or Studio exit. External references may still point to original objects. This is not a persistent project backup.
 
 Additional script checks are textual heuristics, not a parser; comments and strings can trigger false positives.
+
+## Asset browser (v0.3.0 development)
+Open Assets from the toolbar and refresh to group asset references by exact content ID. Click a row to select its referencing instances. Up to 300 groups are displayed. No asset uploads or modifications occur.
+
+## Automated builds
+The GitHub Actions Build plugin workflow checks repository structure and builds RobloxDevKit.rbxm using Rojo. Download the artifact from a successful run. Build success does not establish Studio runtime compatibility.
+
+## Persistent backups
+See [backup guidance](docs/backups.md). Automatic persistent backups are not implemented.
