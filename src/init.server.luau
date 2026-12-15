@@ -1,4 +1,4 @@
--- Roblox DevKit v0.7.0
+-- Roblox DevKit v0.8.0
 -- Studio-only, project diagnostics and session snapshots.
 assert(plugin, "DevKit must run as a Studio plugin")
 local RunService = game:GetService("RunService")
@@ -350,6 +350,8 @@ sourceBackup.Click:Connect(function()
  local ok,err = pcall(function()
   local json = game:GetService("HttpService"):JSONEncode(records)
   local hex = json:gsub(".",function(c) return string.format("%02x",string.byte(c)) end)
+  local previous = plugin:GetSetting(backupKey.."_hex")
+  if type(previous) == "string" and previous ~= hex then plugin:SetSetting(backupKey.."_previous",previous) end
   plugin:SetSetting(backupKey.."_hex",hex)
   assert(plugin:GetSetting(backupKey.."_hex") == hex,"Backup write could not be verified")
  end)
@@ -600,3 +602,38 @@ makeButton("Apply preview (undoable)",116,function()
  plan = nil
 end)
 organize.Click:Connect(function() organizeWidget.Enabled = not organizeWidget.Enabled end)
+
+local dependencyToggle = toolbar:CreateButton("Dependencies","Inspect literal module dependencies","")
+local depWidget = plugin:CreateDockWidgetPluginGuiAsync("DevKitDependencies",DockWidgetPluginGuiInfo.new(Enum.InitialDockState.Right,false,false,420,400,300,250))
+depWidget.Title = "DevKit / Dependency report"
+local depText = Instance.new("TextBox")
+depText.Size = UDim2.new(1,-12,1,-12)
+depText.Position = UDim2.fromOffset(6,6)
+depText.MultiLine = true
+depText.TextEditable = false
+depText.TextWrapped = true
+depText.TextYAlignment = Enum.TextYAlignment.Top
+depText.TextXAlignment = Enum.TextXAlignment.Left
+depText.ClearTextOnFocus = false
+depText.Parent = depWidget
+dependencyToggle.Click:Connect(function()
+ depWidget.Enabled = not depWidget.Enabled
+ if not depWidget.Enabled then return end
+ local lines = {"Literal numeric require dependencies (heuristic; selected trees only)"}
+ local seen = {}
+ local function inspect(obj)
+  if seen[obj] or #lines >= 200 or not obj:IsA("LuaSourceContainer") then return end
+  seen[obj] = true
+  local ok,source = pcall(function() return obj.Source end)
+  if not ok then return end
+  for id in source:gmatch("require%s*%(%s*(%d+)%s*%)") do
+   table.insert(lines,obj:GetFullName().." -> "..id)
+   if #lines >= 200 then break end
+  end
+ end
+ for _,obj in Selection:Get() do
+  inspect(obj)
+  for _,child in obj:GetDescendants() do inspect(child) end
+ end
+ depText.Text = table.concat(lines,"\n")
+end)
